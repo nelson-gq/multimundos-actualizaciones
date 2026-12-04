@@ -1,0 +1,32 @@
+# Multimundos · "Timbre" automático cada 3 días
+# Evita que Supabase (plan gratis) pause el proyecto por 7 días sin uso
+# y que la clave de Brevo venza por 90 días sin uso.
+# Va en el repositorio de actualizaciones: .github/workflows/latido.yml
+name: Mantener activo Multimundos
+
+on:
+  schedule:
+    - cron: '17 12 */3 * *'   # 09:17 de Argentina, cada 3 días
+  workflow_dispatch:           # también se puede correr a mano desde GitHub → Actions
+
+permissions:
+  actions: write               # para que GitHub no apague esta tarea por falta de movimiento
+
+jobs:
+  latido:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: https://kyajspbnhlbrzhquewrm.supabase.co
+      SUPABASE_KEY: sb_publishable_M6yyVhMSlz9hIKIFgjVB5Q__hg8TZw2   # clave pública (la misma que trae el programa)
+    steps:
+      - name: Tocar la base y la clave de Brevo
+        run: |
+          respuesta=$(curl -sS --fail-with-body -X POST "$SUPABASE_URL/functions/v1/usuarios" \
+            -H "apikey: $SUPABASE_KEY" -H "Content-Type: application/json" -d '{"accion":"latido"}')
+          echo "$respuesta"
+          echo "$respuesta" | grep -q '"base":"ok"'
+          echo "$respuesta" | grep -q '"brevo":"ok"' || echo "::warning::La clave de Brevo no respondió bien: revisala."
+      - name: Mantener encendida esta tarea
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/latido.yml/enable"
